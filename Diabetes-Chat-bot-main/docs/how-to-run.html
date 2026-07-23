@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Run the DR Risk Chatbot — Setup Guide</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👁️</text></svg>" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..600;1,9..144,400&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --paper: #f2ede2;
+        --raised: #fbf8f1;
+        --sunk: #ece5d7;
+        --ink: #1a2523;
+        --ink-soft: #545e5b;
+        --faint: #8a908c;
+        --line: #e0d8c8;
+        --line-strong: #cfc5b1;
+        --pine: #123b34;
+        --pine-text: #123b34;
+        --pine-600: #1c5147;
+        --amber: #b0791c;
+        --clay: #b1553a;
+        --sage: #4f7d5f;
+        --sage-bg: #dce9df;
+
+        --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+        --font-sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+        --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', monospace;
+
+        --radius: 16px;
+        --radius-sm: 10px;
+        --shadow: 0 1px 2px rgba(26, 37, 35, 0.05), 0 18px 44px -26px rgba(26, 37, 35, 0.3);
+
+        /* Terminal blocks commit to one dark world in both themes. */
+        --term-bg: #14211d;
+        --term-ink: #e7e1d2;
+        --term-prompt: #6fae91;
+        --term-comment: #7c8a83;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --paper: #121917;
+          --raised: #1a221f;
+          --sunk: #0e1412;
+          --ink: #ece6d8;
+          --ink-soft: #a9b2ac;
+          --faint: #79817c;
+          --line: #29332f;
+          --line-strong: #38423c;
+          --pine: #0e2f29;
+          --pine-text: #86c3ad;
+          --pine-600: #2a6357;
+          --amber: #d3a04b;
+          --clay: #d67c60;
+          --sage: #7cb18f;
+          --sage-bg: #1c2a22;
+          --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 18px 44px -24px rgba(0, 0, 0, 0.6);
+        }
+      }
+      :root[data-theme='light'] {
+        --paper: #f2ede2; --raised: #fbf8f1; --sunk: #ece5d7; --ink: #1a2523;
+        --ink-soft: #545e5b; --faint: #8a908c; --line: #e0d8c8; --line-strong: #cfc5b1;
+        --pine: #123b34; --pine-text: #123b34; --pine-600: #1c5147; --amber: #b0791c;
+        --clay: #b1553a; --sage: #4f7d5f; --sage-bg: #dce9df;
+        --shadow: 0 1px 2px rgba(26, 37, 35, 0.05), 0 18px 44px -26px rgba(26, 37, 35, 0.3);
+      }
+      :root[data-theme='dark'] {
+        --paper: #121917; --raised: #1a221f; --sunk: #0e1412; --ink: #ece6d8;
+        --ink-soft: #a9b2ac; --faint: #79817c; --line: #29332f; --line-strong: #38423c;
+        --pine: #0e2f29; --pine-text: #86c3ad; --pine-600: #2a6357; --amber: #d3a04b;
+        --clay: #d67c60; --sage: #7cb18f; --sage-bg: #1c2a22;
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 18px 44px -24px rgba(0, 0, 0, 0.6);
+      }
+
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { animation: none !important; transition: none !important; } }
+
+      body {
+        margin: 0;
+        font-family: var(--font-sans);
+        color: var(--ink);
+        background-color: var(--paper);
+        background-image:
+          radial-gradient(120% 70% at 85% -8%, rgba(28, 81, 71, 0.1), transparent 55%),
+          radial-gradient(80% 50% at 5% 104%, rgba(176, 121, 28, 0.08), transparent 60%);
+        background-attachment: fixed;
+        -webkit-font-smoothing: antialiased;
+        line-height: 1.6;
+      }
+
+      .wrap { max-width: 760px; margin: 0 auto; padding: 0 22px 80px; }
+
+      /* Top bar */
+      .topbar { display: flex; justify-content: space-between; align-items: center; padding: 22px 0 0; }
+      .brand { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--pine-text); display: flex; align-items: center; gap: 9px; }
+      .brand .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sage); }
+      .theme-toggle { font-family: var(--font-mono); font-size: 12px; background: var(--raised); border: 1px solid var(--line-strong); color: var(--ink-soft); border-radius: 999px; padding: 7px 14px; cursor: pointer; transition: border-color .2s; }
+      .theme-toggle:hover { border-color: var(--pine-600); }
+
+      /* Hero */
+      .hero { padding: 40px 0 26px; border-bottom: 1px solid var(--line); }
+      .hero h1 { font-family: var(--font-display); font-optical-sizing: auto; font-weight: 500; font-size: clamp(36px, 7vw, 58px); line-height: 1; letter-spacing: -0.02em; margin: 0 0 18px; color: var(--pine-text); text-wrap: balance; }
+      .hero h1 em { font-style: italic; color: var(--amber); }
+      .hero p { margin: 0; max-width: 54ch; color: var(--ink-soft); font-size: 16px; }
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+      .chip { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.04em; padding: 6px 12px; border-radius: 999px; background: var(--sunk); border: 1px solid var(--line); color: var(--ink-soft); }
+      .chip strong { color: var(--pine-text); font-weight: 600; }
+
+      /* Progress rail */
+      .rail { position: sticky; top: 0; z-index: 10; margin: 0 -22px; padding: 12px 22px; background: color-mix(in srgb, var(--paper) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 14px; }
+      .rail__label { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); white-space: nowrap; }
+      .rail__track { flex: 1; height: 5px; border-radius: 999px; background: var(--line-strong); overflow: hidden; }
+      .rail__fill { height: 100%; width: 0; background: var(--sage); border-radius: 999px; transition: width .4s cubic-bezier(.22,1,.36,1); }
+      .rail__count { font-family: var(--font-mono); font-size: 12px; color: var(--pine-text); font-variant-numeric: tabular-nums; }
+
+      section { padding-top: 40px; }
+      .eyebrow { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--amber); margin: 0 0 8px; }
+      h2 { font-family: var(--font-display); font-weight: 500; font-size: 26px; letter-spacing: -0.01em; margin: 0 0 6px; color: var(--pine-text); }
+      .lede { color: var(--ink-soft); margin: 0 0 22px; font-size: 15px; }
+
+      /* Prereq grid */
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+      .prereq { background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 16px 18px; }
+      .prereq h3 { margin: 0 0 3px; font-size: 15px; font-family: var(--font-sans); font-weight: 600; }
+      .prereq p { margin: 0; font-size: 13px; color: var(--ink-soft); }
+      .prereq code { font-family: var(--font-mono); font-size: 12px; background: var(--sunk); padding: 1px 6px; border-radius: 5px; color: var(--pine-text); }
+
+      /* Steps */
+      .steps { display: flex; flex-direction: column; gap: 16px; }
+      .step { background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; transition: opacity .3s; }
+      .step[data-done='true'] { opacity: 0.62; }
+      .step__head { display: flex; align-items: flex-start; gap: 16px; padding: 20px 22px 4px; }
+      .step__num { flex-shrink: 0; width: 34px; height: 34px; border-radius: 10px; background: var(--pine); color: #f3efe6; font-family: var(--font-mono); font-weight: 600; font-size: 15px; display: grid; place-items: center; }
+      :root[data-theme='dark'] .step__num, .step__num { color: #eef3ee; }
+      .step__titles { flex: 1; }
+      .step__titles h3 { margin: 4px 0 2px; font-family: var(--font-display); font-weight: 500; font-size: 20px; color: var(--ink); }
+      .step__titles p { margin: 0; font-size: 14px; color: var(--ink-soft); }
+      .step__where { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--amber); }
+      .step__body { padding: 12px 22px 20px; }
+
+      /* Terminal block */
+      .term { background: var(--term-bg); border-radius: var(--radius-sm); margin: 10px 0; overflow: hidden; border: 1px solid rgba(255,255,255,0.05); }
+      .term__bar { display: flex; align-items: center; gap: 7px; padding: 9px 14px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+      .term__bar i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+      .term__bar i:nth-child(1) { background: #e0705f; } .term__bar i:nth-child(2) { background: #e3b34e; } .term__bar i:nth-child(3) { background: #77b58e; }
+      .term__tag { margin-left: auto; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--term-comment); }
+      .term__body { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 16px; }
+      .term pre { margin: 0; font-family: var(--font-mono); font-size: 13px; line-height: 1.7; color: var(--term-ink); white-space: pre-wrap; word-break: break-word; overflow-x: auto; }
+      .term .cmt { color: var(--term-comment); }
+      .term .pr { color: var(--term-prompt); user-select: none; }
+      .copy { flex-shrink: 0; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--term-ink); background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 7px; padding: 6px 11px; cursor: pointer; transition: background .18s; }
+      .copy:hover { background: rgba(255,255,255,0.14); }
+      .copy[data-copied='true'] { color: var(--term-prompt); border-color: var(--term-prompt); }
+
+      /* Mark-done control */
+      .mark { display: inline-flex; align-items: center; gap: 10px; margin-top: 6px; cursor: pointer; font-size: 13.5px; color: var(--ink-soft); user-select: none; }
+      .mark input { position: absolute; opacity: 0; pointer-events: none; }
+      .mark .box { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--line-strong); display: grid; place-items: center; transition: all .2s; }
+      .mark input:checked + .box { background: var(--sage); border-color: var(--sage); }
+      .mark .box svg { opacity: 0; transition: opacity .2s; }
+      .mark input:checked + .box svg { opacity: 1; }
+      .mark input:focus-visible + .box { outline: 2px solid var(--pine-600); outline-offset: 2px; }
+
+      .callout { display: flex; gap: 12px; padding: 14px 16px; border-radius: var(--radius-sm); font-size: 14px; line-height: 1.55; margin: 10px 0; }
+      .callout--info { background: var(--sage-bg); border: 1px solid color-mix(in srgb, var(--sage) 30%, transparent); color: var(--ink); }
+      .callout--info b { color: var(--sage); }
+      .callout__ic { flex-shrink: 0; font-size: 16px; }
+
+      /* Pipeline mini-diagram */
+      .pipe { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; margin-top: 4px; }
+      .pipe__node { flex: 1; min-width: 120px; background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 14px; }
+      .pipe__node span { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--amber); }
+      .pipe__node h4 { margin: 6px 0 3px; font-size: 14px; }
+      .pipe__node p { margin: 0; font-size: 12.5px; color: var(--ink-soft); }
+
+      /* Accordion */
+      .acc { border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; background: var(--raised); }
+      .acc + .acc { margin-top: 10px; }
+      .acc summary { list-style: none; cursor: pointer; padding: 15px 18px; font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 12px; }
+      .acc summary::-webkit-details-marker { display: none; }
+      .acc summary .tw { margin-left: auto; color: var(--faint); transition: transform .25s; font-family: var(--font-mono); }
+      .acc[open] summary .tw { transform: rotate(45deg); }
+      .acc__body { padding: 0 18px 18px; font-size: 14px; color: var(--ink-soft); }
+      .acc__body code { font-family: var(--font-mono); font-size: 12.5px; background: var(--sunk); padding: 1px 6px; border-radius: 5px; color: var(--pine-text); }
+
+      footer { margin-top: 48px; padding-top: 22px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; font-size: 13px; color: var(--faint); }
+      footer a { color: var(--pine-text); text-decoration: none; border-bottom: 1px solid var(--line-strong); }
+      .disc { font-size: 12px; color: var(--faint); max-width: 46ch; }
+      a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--pine-600); outline-offset: 3px; border-radius: 4px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="topbar">
+        <span class="brand"><span class="dot"></span> Retina · setup guide</span>
+        <button class="theme-toggle" id="theme" aria-label="Toggle colour theme">◐ Theme</button>
+      </div>
+
+      <header class="hero">
+        <h1>Run the <em>retinopathy</em> risk chatbot.</h1>
+        <p>Two terminals, about five minutes. A FastAPI backend serves the model; a React app is the chat interface. It works with no API key — a deterministic parser stands in for Gemini.</p>
+        <div class="chips">
+          <span class="chip"><strong>monorepo</strong> · backend + frontend</span>
+          <span class="chip">Python <strong>3.13</strong></span>
+          <span class="chip">Node <strong>18+</strong></span>
+          <span class="chip">~5 min</span>
+        </div>
+      </header>
+
+      <div class="rail">
+        <span class="rail__label">Setup progress</span>
+        <div class="rail__track"><div class="rail__fill" id="fill"></div></div>
+        <span class="rail__count" id="count">0 / 6</span>
+      </div>
+
+      <!-- Prerequisites -->
+      <section id="prereq">
+        <p class="eyebrow">Before you start</p>
+        <h2>Prerequisites</h2>
+        <p class="lede">Check you have these. On macOS, <code>libomp</code> lets the XGBoost baseline load; it's optional — training skips it gracefully if it's missing.</p>
+        <div class="grid">
+          <div class="prereq"><h3>Python 3.13</h3><p>Run <code>python3.13 --version</code>. Install via <code>brew install python@3.13</code>.</p></div>
+          <div class="prereq"><h3>Node.js 18+</h3><p>Run <code>node --version</code>. Ships with <code>npm</code>.</p></div>
+          <div class="prereq"><h3>Homebrew <span style="color:var(--faint)">(macOS)</span></h3><p>For <code>libomp</code>. Optional but recommended.</p></div>
+        </div>
+      </section>
+
+      <!-- Steps -->
+      <section id="steps">
+        <p class="eyebrow">The sequence</p>
+        <h2>Six steps to a running app</h2>
+        <p class="lede">Tick each step as you go — your progress is saved in this browser. Steps 5 and 6 run at the same time, in two separate terminals.</p>
+
+        <div class="steps">
+          <!-- 1 -->
+          <article class="step" data-step="1">
+            <div class="step__head">
+              <div class="step__num">1</div>
+              <div class="step__titles">
+                <span class="step__where">any terminal</span>
+                <h3>Get the code</h3>
+                <p>Clone the repository and move into it.</p>
+              </div>
+            </div>
+            <div class="step__body">
+              <div class="term">
+                <div class="term__bar"><i></i><i></i><i></i><span class="term__tag">bash</span></div>
+                <div class="term__body">
+                  <pre data-cmd="git clone https://github.com/Hari25483/Diabetes-Chat-bot.git
+cd Diabetes-Chat-bot"><span class="pr">$ </span>git clone https://github.com/Hari25483/Diabetes-Chat-bot.git
+<span class="pr">$ </span>cd Diabetes-Chat-bot</pre>
+                  <button class="copy">Copy</button>
+                </div>
+              </div>
+              <label class="mark"><input type="checkbox" class="track" /><span class="box"><svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4 10-10" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span> Mark done</label>
+            </div>
+          </article>
+
+          <!-- 2 -->
+          <article class="step" data-step="2">
+            <div class="step__head">
+              <div class="step__num">2</div>
+              <div class="step__titles">
+                <span class="step__where">terminal · backend/</span>
+                <h3>Set up the backend environment</h3>
+                <p>Create a virtual environment and install the Python dependencies.</p>
+              </div>
+            </div>
+            <div class="step__body">
+              <div class="term">
+                <div class="term__bar"><i></i><i></i><i></i><span class="term__tag">bash</span></div>
+                <div class="term__body">
+                  <pre data-cmd="cd backend
+python3.13 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt"><span class="pr">$ </span>cd backend
+<span class="pr">$ </span>python3.13 -m venv .venv
+<span class="pr">$ </span>source .venv/bin/activate
+<span class="pr">$ </span>pip install -r requirements.txt</pre>
+                  <button class="copy">Copy</button>
+                </div>
+              </div>
+              <div class="callout callout--info"><span class="callout__ic">🍎</span><div>macOS only — for the XGBoost baseline: <b>brew install libomp</b>. Skip it and training still works (it just omits that one comparison model).</div></div>
+              <label class="mark"><input type="checkbox" class="track" /><span class="box"><svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4 10-10" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span> Mark done</label>
+            </div>
+          </article>
+
+          <!-- 3 -->
+          <article class="step" data-step="3">
+            <div class="step__head">
+              <div class="step__num">3</div>
+              <div class="step__titles">
+                <span class="step__where">terminal · backend/</span>
+                <h3>Train the model</h3>
+                <p>Reproduces the notebook on the NHANES data and writes <code style="font-family:var(--font-mono);font-size:12px">ml/model_artifact/dr_model.pkl</code>. Prints the model comparison and a sanity check.</p>
+              </div>
+            </div>
+            <div class="step__body">
+              <div class="term">
+                <div class="term__bar"><i></i><i></i><i></i><span class="term__tag">bash</span></div>
+                <div class="term__body">
+                  <pre data-cmd="python -m ml.train"><span class="pr">$ </span>python -m ml.train
+<span class="cmt"># Deployed model: Logistic Regression  (test AUC 0.76, recall 0.67)</span></pre>
+                  <button class="copy">Copy</button>
+                </div>
+              </div>
+              <label class="mark"><input type="checkbox" class="track" /><span class="box"><svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4 10-10" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span> Mark done</label>
+            </div>
+          </article>
+
+          <!-- 4 -->
+          <article class="step" data-step="4">
+            <div class="step__head">
+              <div class="step__num">4</div>
+              <div class="step__titles">
+                <span class="step__where">terminal · backend/ · optional</span>
+                <h3>Add a Gemini key <span style="color:var(--faint);font-family:var(--font-sans);font-style:normal;font-size:14px">(optional)</span></h3>
+                <p>Skip this and the chatbot still runs — a regex parser handles input. Add a key for richer natural-language understanding.</p>
+              </div>
+            </div>
+            <div class="step__body">
+              <div class="term">
+                <div class="term__bar"><i></i><i></i><i></i><span class="term__tag">bash</span></div>
+                <div class="term__body">
+                  <pre data-cmd="cp .env.example .env
+# then edit .env and set GEMINI_API_KEY=your_key"><span class="pr">$ </span>cp .env.example .env
+<span class="cmt"># edit .env → GEMINI_API_KEY=your_key  (from aistudio.google.com/apikey)</span>
+<span class="cmt"># default model: gemini-2.5-flash-lite (cheapest)</span></pre>
+                  <button class="copy">Copy</button>
+                </div>
+              </div>
+              <label class="mark"><input type="checkbox" class="track" /><span class="box"><svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4 10-10" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span> Mark done (or skip)</label>
+            </div>
+          </article>
+
+          <!-- 5 -->
+          <article class="step" data-step="5">
+            <div class="step__head">
+              <div class="step__num">5</div>
+              <div class="step__titles">
+                <span class="step__where">terminal A · backend/</span>
+                <h3>Start the backend</h3>
+                <p>Runs on port <b style="color:var(--pine-text)">8010</b> (avoiding Cursor's default 8000). Leave it running. API docs live at <code style="font-family:var(--font-mono);font-size:12px">/docs</code>.</p>
+              </div>
+            </div>
+            <div class="step__body">
+              <div class="term">
+                <div class="term__bar"><i></i><i></i><i></i><span class="term__tag">terminal A — keep open</span></div>
+                <div class="term__body">
+                  <pre data-cmd="uvicorn app.main:app --reload --port 8010"><span class="pr">$ </span>uvicorn app.main:app --reload --port 8010
+<span class="cmt"># → http://localhost:8010/docs</span></pre>
+                  <button class="copy">Copy</button>
+                </div>
+              </div>
+              <label class="mark"><input type="checkbox" class="track" /><span class="box"><svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4 10-10" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span> Mark done</label>
+            </div>
+          </article>
+
+          <!-- 6 -->
+          <article class="step" data-step="6">
+            <div class="step__head">
+              <div class="step__num">6</div>
+              <div class="step__titles">
+                <span class="step__where">terminal B · frontend/</span>
+                <h3>Start the frontend &amp; open it</h3>
+                <p>In a <b>second</b> terminal. Vite proxies <code style="font-family:var(--font-mono);font-size:12px">/api</code> to the backend, so no CORS setup is needed.</p>
+              </div>
+            </div>
+            <div class="step__body">
+              <div class="term">
+                <div class="term__bar"><i></i><i></i><i></i><span class="term__tag">terminal B</span></div>
+                <div class="term__body">
+                  <pre data-cmd="cd frontend
+npm install
+npm run dev"><span class="pr">$ </span>cd frontend
+<span class="pr">$ </span>npm install
+<span class="pr">$ </span>npm run dev
+<span class="cmt"># → open http://localhost:5173</span></pre>
+                  <button class="copy">Copy</button>
+                </div>
+              </div>
+              <div class="callout callout--info"><span class="callout__ic">👁️</span><div>Open <b>http://localhost:5173</b> — the assistant greets you and asks four questions (age, diabetes duration, blood pressure), then shows your risk gauge, top factors, and what could lower it.</div></div>
+              <label class="mark"><input type="checkbox" class="track" /><span class="box"><svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4 10-10" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span> Mark done</label>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- What's happening -->
+      <section id="how">
+        <p class="eyebrow">Under the hood</p>
+        <h2>What each answer passes through</h2>
+        <p class="lede">The LLM only reads language; every clinical decision is made by the deterministic model. Each hand-off is validated.</p>
+        <div class="pipe">
+          <div class="pipe__node"><span>1 · parse</span><h4>Conversational</h4><p>Gemini (or regex) pulls one number from your reply.</p></div>
+          <div class="pipe__node"><span>2 · check</span><h4>Validation</h4><p>Range &amp; plausibility rules; re-ask if off.</p></div>
+          <div class="pipe__node"><span>3 · predict</span><h4>Prediction</h4><p>Logistic Regression → risk % → tier.</p></div>
+          <div class="pipe__node"><span>4 · explain</span><h4>Explanation</h4><p>Top factors + what-if BP changes.</p></div>
+        </div>
+      </section>
+
+      <!-- Troubleshooting -->
+      <section id="trouble">
+        <p class="eyebrow">If something's off</p>
+        <h2>Troubleshooting</h2>
+        <p class="lede">The usual snags, and the fix for each.</p>
+
+        <details class="acc">
+          <summary><span>“Address already in use” on the backend</span><span class="tw">+</span></summary>
+          <div class="acc__body">Something (often Cursor) is holding a port. The project already uses <code>8010</code>; if that's taken too, pick another and point the Vite proxy at it in <code>frontend/vite.config.ts</code>. To see the culprit: <code>lsof -nP -iTCP:8010 -sTCP:LISTEN</code>.</div>
+        </details>
+        <details class="acc">
+          <summary><span>“Model artifact not found”</span><span class="tw">+</span></summary>
+          <div class="acc__body">You skipped step 3. From <code>backend/</code> with the venv active, run <code>python -m ml.train</code> to generate <code>dr_model.pkl</code>, then restart the backend.</div>
+        </details>
+        <details class="acc">
+          <summary><span>XGBoost / “libomp.dylib could not be loaded”</span><span class="tw">+</span></summary>
+          <div class="acc__body">Only affects the optional comparison baseline. Run <code>brew install libomp</code> to enable it, or ignore it — the deployed Logistic Regression model trains fine without XGBoost.</div>
+        </details>
+        <details class="acc">
+          <summary><span>The chat can't reach the backend</span><span class="tw">+</span></summary>
+          <div class="acc__body">Make sure the backend (step 5) is running on <code>8010</code> in its own terminal, and that the frontend was started <em>after</em>. Check <code>http://localhost:8010/health</code> returns <code>"model_ready": true</code>.</div>
+        </details>
+        <details class="acc">
+          <summary><span>Do I need a Gemini API key?</span><span class="tw">+</span></summary>
+          <div class="acc__body">No. Without a key, a deterministic regex parser reads your answers (numbers, “150/92”, “about sixty”, “I don't know”). A key just improves understanding of messier phrasing. <code>/health</code> shows <code>"llm_enabled"</code>.</div>
+        </details>
+      </section>
+
+      <footer>
+        <span>Repo: <a href="https://github.com/Hari25483/Diabetes-Chat-bot" target="_blank" rel="noopener">Hari25483/Diabetes-Chat-bot</a></span>
+        <span class="disc">Research prototype for risk triage — not a medical device. It does not diagnose or replace an eye examination.</span>
+      </footer>
+    </div>
+
+    <script>
+      (function () {
+        var root = document.documentElement;
+
+        // Theme toggle (persisted).
+        var THEME_KEY = 'dr-guide-theme';
+        var saved = null;
+        try { saved = localStorage.getItem(THEME_KEY); } catch (e) {}
+        if (saved) root.setAttribute('data-theme', saved);
+        document.getElementById('theme').addEventListener('click', function () {
+          var isDark = root.getAttribute('data-theme') === 'dark'
+            || (!root.getAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches);
+          var next = isDark ? 'light' : 'dark';
+          root.setAttribute('data-theme', next);
+          try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+        });
+
+        // Copy-to-clipboard.
+        document.querySelectorAll('.copy').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var pre = btn.parentElement.querySelector('pre');
+            var text = pre.getAttribute('data-cmd') || pre.innerText;
+            navigator.clipboard.writeText(text).then(function () {
+              btn.textContent = 'Copied';
+              btn.setAttribute('data-copied', 'true');
+              setTimeout(function () { btn.textContent = 'Copy'; btn.removeAttribute('data-copied'); }, 1600);
+            });
+          });
+        });
+
+        // Setup checklist with persisted progress.
+        var PROG_KEY = 'dr-guide-progress';
+        var checks = Array.prototype.slice.call(document.querySelectorAll('.track'));
+        var fill = document.getElementById('fill');
+        var count = document.getElementById('count');
+        var stored = {};
+        try { stored = JSON.parse(localStorage.getItem(PROG_KEY) || '{}'); } catch (e) {}
+
+        function render() {
+          var done = 0;
+          checks.forEach(function (c, i) {
+            var step = c.closest('.step');
+            if (c.checked) { done++; step.setAttribute('data-done', 'true'); }
+            else { step.setAttribute('data-done', 'false'); }
+          });
+          fill.style.width = (done / checks.length * 100) + '%';
+          count.textContent = done + ' / ' + checks.length;
+        }
+
+        checks.forEach(function (c, i) {
+          if (stored[i]) c.checked = true;
+          c.addEventListener('change', function () {
+            stored[i] = c.checked;
+            try { localStorage.setItem(PROG_KEY, JSON.stringify(stored)); } catch (e) {}
+            render();
+          });
+        });
+        render();
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Train the DR Model in Google Colab — Notebook Guide</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📓</text></svg>" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..600;1,9..144,400&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --paper: #f2ede2; --raised: #fbf8f1; --sunk: #ece5d7; --ink: #1a2523;
+        --ink-soft: #545e5b; --faint: #8a908c; --line: #e0d8c8; --line-strong: #cfc5b1;
+        --pine: #123b34; --pine-text: #123b34; --pine-600: #1c5147; --amber: #b0791c;
+        --clay: #b1553a; --sage: #4f7d5f; --sage-bg: #dce9df;
+        --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+        --font-sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+        --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', monospace;
+        --radius: 16px; --radius-sm: 10px;
+        --shadow: 0 1px 2px rgba(26, 37, 35, 0.05), 0 18px 44px -26px rgba(26, 37, 35, 0.3);
+        --term-bg: #14211d; --term-ink: #e7e1d2; --term-prompt: #6fae91; --term-comment: #7c8a83;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --paper: #121917; --raised: #1a221f; --sunk: #0e1412; --ink: #ece6d8;
+          --ink-soft: #a9b2ac; --faint: #79817c; --line: #29332f; --line-strong: #38423c;
+          --pine: #0e2f29; --pine-text: #86c3ad; --pine-600: #2a6357; --amber: #d3a04b;
+          --clay: #d67c60; --sage: #7cb18f; --sage-bg: #1c2a22;
+          --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 18px 44px -24px rgba(0, 0, 0, 0.6);
+        }
+      }
+      :root[data-theme='light'] {
+        --paper: #f2ede2; --raised: #fbf8f1; --sunk: #ece5d7; --ink: #1a2523;
+        --ink-soft: #545e5b; --faint: #8a908c; --line: #e0d8c8; --line-strong: #cfc5b1;
+        --pine: #123b34; --pine-text: #123b34; --pine-600: #1c5147; --amber: #b0791c;
+        --clay: #b1553a; --sage: #4f7d5f; --sage-bg: #dce9df;
+        --shadow: 0 1px 2px rgba(26, 37, 35, 0.05), 0 18px 44px -26px rgba(26, 37, 35, 0.3);
+      }
+      :root[data-theme='dark'] {
+        --paper: #121917; --raised: #1a221f; --sunk: #0e1412; --ink: #ece6d8;
+        --ink-soft: #a9b2ac; --faint: #79817c; --line: #29332f; --line-strong: #38423c;
+        --pine: #0e2f29; --pine-text: #86c3ad; --pine-600: #2a6357; --amber: #d3a04b;
+        --clay: #d67c60; --sage: #7cb18f; --sage-bg: #1c2a22;
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 18px 44px -24px rgba(0, 0, 0, 0.6);
+      }
+
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { animation: none !important; transition: none !important; } }
+      body {
+        margin: 0; font-family: var(--font-sans); color: var(--ink); background-color: var(--paper);
+        background-image:
+          radial-gradient(120% 70% at 85% -8%, rgba(28, 81, 71, 0.1), transparent 55%),
+          radial-gradient(80% 50% at 5% 104%, rgba(176, 121, 28, 0.08), transparent 60%);
+        background-attachment: fixed; -webkit-font-smoothing: antialiased; line-height: 1.6;
+      }
+      .wrap { max-width: 780px; margin: 0 auto; padding: 0 22px 80px; }
+
+      .topbar { display: flex; justify-content: space-between; align-items: center; padding: 22px 0 0; }
+      .brand { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--pine-text); display: flex; align-items: center; gap: 9px; }
+      .brand .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sage); }
+      .theme-toggle { font-family: var(--font-mono); font-size: 12px; background: var(--raised); border: 1px solid var(--line-strong); color: var(--ink-soft); border-radius: 999px; padding: 7px 14px; cursor: pointer; transition: border-color .2s; }
+      .theme-toggle:hover { border-color: var(--pine-600); }
+
+      .hero { padding: 40px 0 26px; border-bottom: 1px solid var(--line); }
+      .hero h1 { font-family: var(--font-display); font-optical-sizing: auto; font-weight: 500; font-size: clamp(34px, 6.6vw, 56px); line-height: 1.02; letter-spacing: -0.02em; margin: 0 0 18px; color: var(--pine-text); text-wrap: balance; }
+      .hero h1 em { font-style: italic; color: var(--amber); }
+      .hero p { margin: 0; max-width: 58ch; color: var(--ink-soft); font-size: 16px; }
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+      .chip { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.04em; padding: 6px 12px; border-radius: 999px; background: var(--sunk); border: 1px solid var(--line); color: var(--ink-soft); }
+      .chip strong { color: var(--pine-text); font-weight: 600; }
+
+      .eyebrow { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--amber); margin: 40px 0 8px; }
+      .lede { color: var(--ink-soft); margin: 0 0 22px; font-size: 15px; }
+      h2.sec { font-family: var(--font-display); font-weight: 500; font-size: 26px; color: var(--ink); margin: 6px 0 4px; letter-spacing: -0.01em; }
+
+      .steps { display: flex; flex-direction: column; gap: 16px; margin-top: 8px; }
+      .step { background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+      .step__head { display: flex; align-items: flex-start; gap: 16px; padding: 20px 22px 4px; }
+      .step__num { flex-shrink: 0; width: 34px; height: 34px; border-radius: 10px; background: var(--pine); color: #eef3ee; font-family: var(--font-mono); font-weight: 600; font-size: 15px; display: grid; place-items: center; }
+      .step__titles { flex: 1; }
+      .step__titles h3 { margin: 4px 0 2px; font-family: var(--font-display); font-weight: 500; font-size: 20px; color: var(--ink); }
+      .step__titles p { margin: 0; font-size: 14px; color: var(--ink-soft); }
+      .step__where { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--amber); white-space: nowrap; }
+      .step__body { padding: 12px 22px 20px; }
+      .step__body ul { margin: 8px 0 0; padding-left: 20px; color: var(--ink-soft); font-size: 14.5px; }
+      .step__body li { margin: 5px 0; }
+      .step__body b { color: var(--ink); }
+      kbd { font-family: var(--font-mono); font-size: 12px; background: var(--sunk); border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 6px; padding: 1px 7px; color: var(--ink); white-space: nowrap; }
+
+      .term { background: var(--term-bg); border-radius: var(--radius-sm); margin: 12px 0 4px; overflow: hidden; border: 1px solid rgba(255,255,255,0.05); }
+      .term__bar { display: flex; align-items: center; gap: 7px; padding: 9px 14px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+      .term__bar i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+      .term__bar i:nth-child(1) { background: #e0705f; } .term__bar i:nth-child(2) { background: #e3b34e; } .term__bar i:nth-child(3) { background: #77b58e; }
+      .term__tag { margin-left: auto; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--term-comment); }
+      .term__body { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 16px; }
+      .term pre { margin: 0; font-family: var(--font-mono); font-size: 13px; line-height: 1.7; color: var(--term-ink); white-space: pre-wrap; word-break: break-word; overflow-x: auto; }
+      .term .cmt { color: var(--term-comment); }
+      .term .pr { color: var(--term-prompt); user-select: none; }
+      .copy { flex-shrink: 0; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--term-ink); background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 7px; padding: 6px 11px; cursor: pointer; transition: background .18s; }
+      .copy:hover { background: rgba(255,255,255,0.14); }
+      .copy[data-copied='true'] { color: var(--term-prompt); border-color: var(--term-prompt); }
+
+      .callout { display: flex; gap: 12px; padding: 14px 16px; border-radius: var(--radius-sm); font-size: 14px; line-height: 1.55; margin: 14px 0; }
+      .callout--info { background: var(--sage-bg); border: 1px solid color-mix(in srgb, var(--sage) 30%, transparent); color: var(--ink); }
+      .callout--info b { color: var(--sage); }
+      .callout--warn { background: color-mix(in srgb, var(--amber) 14%, transparent); border: 1px solid color-mix(in srgb, var(--amber) 34%, transparent); color: var(--ink); }
+      .callout--warn b { color: var(--amber); }
+      .callout__ic { flex-shrink: 0; font-size: 16px; }
+
+      .card { background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 22px; }
+      .outputs { display: grid; grid-template-columns: 1fr; gap: 0; }
+      .out { display: flex; align-items: baseline; gap: 12px; padding: 9px 0; border-bottom: 1px dashed var(--line); }
+      .out:last-child { border-bottom: none; }
+      .out code { font-family: var(--font-mono); font-size: 12.5px; color: var(--pine-text); background: var(--sunk); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; white-space: nowrap; }
+      .out span { color: var(--ink-soft); font-size: 14px; }
+
+      table.expect { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 14px; }
+      table.expect th, table.expect td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+      table.expect th { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); font-weight: 500; }
+      table.expect td { color: var(--ink-soft); }
+      table.expect td b { color: var(--ink); }
+      .tier { font-family: var(--font-mono); font-size: 11px; padding: 2px 9px; border-radius: 999px; }
+      .tier--low { background: var(--sage-bg); color: var(--sage); }
+      .tier--mod { background: color-mix(in srgb, var(--amber) 16%, transparent); color: var(--amber); }
+      .tier--high { background: color-mix(in srgb, var(--clay) 16%, transparent); color: var(--clay); }
+
+      details.faq { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--raised); margin: 8px 0; overflow: hidden; }
+      details.faq summary { cursor: pointer; padding: 13px 18px; font-weight: 500; color: var(--ink); list-style: none; display: flex; justify-content: space-between; align-items: center; font-size: 14.5px; }
+      details.faq summary::-webkit-details-marker { display: none; }
+      details.faq summary::after { content: '+'; font-family: var(--font-mono); color: var(--amber); font-size: 18px; }
+      details.faq[open] summary::after { content: '−'; }
+      details.faq .a { padding: 0 18px 15px; color: var(--ink-soft); font-size: 14px; }
+      details.faq .a code { font-family: var(--font-mono); font-size: 12.5px; background: var(--sunk); border-radius: 5px; padding: 1px 6px; }
+
+      footer { margin-top: 46px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--faint); font-size: 13px; }
+      a { color: var(--pine-600); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+      :root[data-theme='dark'] a, @media (prefers-color-scheme: dark) { a { color: var(--pine-text); } }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="topbar">
+        <div class="brand"><span class="dot"></span> Retinal Risk · Model Notebook</div>
+        <button class="theme-toggle" id="themeBtn" type="button">◑ Theme</button>
+      </div>
+
+      <header class="hero">
+        <h1>Train the model in <em>Google Colab</em>.</h1>
+        <p>
+          The <code>DR_Model_Comparison.ipynb</code> notebook trains and compares four models on the
+          pooled NHANES 2005–2008 dataset (~877 diabetics), then exports the winning Logistic
+          Regression as a deployment artifact for the chatbot. No local setup — it runs entirely in
+          the browser.
+        </p>
+        <div class="chips">
+          <span class="chip"><strong>0</strong> local install</span>
+          <span class="chip">~<strong>2</strong> min runtime</span>
+          <span class="chip"><strong>5</strong> features · incl. HbA1c</span>
+          <span class="chip">outputs <strong>dr_model.pkl</strong> + 7 figures</span>
+        </div>
+      </header>
+
+      <p class="eyebrow">Before you start</p>
+      <h2 class="sec">Two files, one Google account</h2>
+      <p class="lede">Everything you need lives in <code>docs/reference/</code> of the repo. Download these two to your computer first:</p>
+      <div class="card outputs">
+        <div class="out"><code>DR_Model_Comparison.ipynb</code><span>the notebook you'll run</span></div>
+        <div class="out"><code>nhanes_pooled_dataset.csv</code><span>the training data (884 rows; ~877 used after cleaning)</span></div>
+      </div>
+
+      <p class="eyebrow">Step by step</p>
+      <h2 class="sec">Running the notebook</h2>
+      <div class="steps">
+
+        <div class="step">
+          <div class="step__head">
+            <div class="step__num">1</div>
+            <div class="step__titles">
+              <h3>Open the notebook in Colab</h3>
+              <p>Two ways — pick whichever is easier.</p>
+            </div>
+            <div class="step__where">colab.research.google.com</div>
+          </div>
+          <div class="step__body">
+            <ul>
+              <li><b>Upload:</b> go to <a href="https://colab.research.google.com" target="_blank" rel="noopener">colab.research.google.com</a> → <kbd>File</kbd> → <kbd>Upload notebook</kbd> → choose <code>DR_Model_Comparison.ipynb</code>.</li>
+              <li><b>Or from GitHub:</b> <kbd>File</kbd> → <kbd>Open notebook</kbd> → <kbd>GitHub</kbd> tab → paste the repo URL and pick the notebook under <code>docs/reference/</code>.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step__head">
+            <div class="step__num">2</div>
+            <div class="step__titles">
+              <h3>Upload the dataset</h3>
+              <p>The notebook looks for <code>nhanes_pooled_dataset.csv</code> in the session.</p>
+            </div>
+            <div class="step__where">left sidebar · Files</div>
+          </div>
+          <div class="step__body">
+            <ul>
+              <li>Click the <b>folder icon</b> 📁 in the far-left sidebar to open the <b>Files</b> panel.</li>
+              <li>Click the <b>upload icon</b> (page with an up-arrow) and select <code>nhanes_pooled_dataset.csv</code>.</li>
+              <li>It lands at <code>/content/</code> — exactly where the load cell looks.</li>
+            </ul>
+            <div class="callout callout--warn">
+              <span class="callout__ic">⏳</span>
+              <div><b>Uploads are per-session.</b> Colab wipes the file system when the runtime disconnects, so you re-upload the CSV each new session. That's normal.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step__head">
+            <div class="step__num">3</div>
+            <div class="step__titles">
+              <h3>Run all cells</h3>
+              <p>The first cell pip-installs XGBoost + SHAP (~30 s); the rest is fast.</p>
+            </div>
+            <div class="step__where">Runtime menu</div>
+          </div>
+          <div class="step__body">
+            <ul>
+              <li><kbd>Runtime</kbd> → <kbd>Run all</kbd> (or <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>F9</kbd>).</li>
+              <li>If Colab asks about running notebooks not authored by Google, click <b>Run anyway</b>.</li>
+              <li>A CPU runtime is fine — no GPU needed for this tabular model.</li>
+            </ul>
+            <div class="term">
+              <div class="term__bar"><i></i><i></i><i></i><span class="term__tag">cell 1 · setup</span></div>
+              <div class="term__body">
+                <pre><span class="pr">!</span>pip install -q xgboost shap
+<span class="cmt"># then Runtime &gt; Run all</span></pre>
+                <button class="copy" type="button">Copy</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step__head">
+            <div class="step__num">4</div>
+            <div class="step__titles">
+              <h3>Check the results</h3>
+              <p>Logistic Regression should win on AUC, and the reference patients should rank in order.</p>
+            </div>
+            <div class="step__where">cells 9 &amp; 15</div>
+          </div>
+          <div class="step__body">
+            <p style="margin:0 0 8px;color:var(--ink-soft);font-size:14.5px">The model-comparison table (Section 9) and the final sanity check (Section 15) are the two things to eyeball:</p>
+            <table class="expect">
+              <thead><tr><th>Reference patient</th><th>P(DR)</th><th>Tier</th></tr></thead>
+              <tbody>
+                <tr><td>45 y · 3 y duration · 120/78 · HbA1c 5.8</td><td><b>~0.22</b></td><td><span class="tier tier--low">LOW</span></td></tr>
+                <tr><td>65 y · 15 y duration · 150/92 · HbA1c 7.5</td><td><b>~0.52</b></td><td><span class="tier tier--mod">MODERATE</span></td></tr>
+                <tr><td>70 y · 25 y duration · 165/95 · HbA1c 9.0</td><td><b>~0.79</b></td><td><span class="tier tier--high">HIGH</span></td></tr>
+              </tbody>
+            </table>
+            <div class="callout callout--info">
+              <span class="callout__ic">✓</span>
+              <div><b>Expected:</b> LR test AUC ≈ 0.75, risk rising monotonically across the three patients, and the built-in <code>assert</code> printing <i>"Sanity check passed"</i>. Pooling both cycles doesn't raise AUC (the five features cap it ~0.74) — it makes the estimate more robust and cross-cycle validated.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step__head">
+            <div class="step__num">5</div>
+            <div class="step__titles">
+              <h3>Download the outputs</h3>
+              <p>Grab them before closing the runtime — the session is ephemeral.</p>
+            </div>
+            <div class="step__where">Files panel · ⋮ → Download</div>
+          </div>
+          <div class="step__body">
+            <div class="card outputs" style="box-shadow:none;border:none;padding:0">
+              <div class="out"><code>dr_model.pkl</code><span>deployment artifact for the chatbot</span></div>
+              <div class="out"><code>model_comparison_results.csv</code><span>test-set results table (paper §5)</span></div>
+              <div class="out"><code>model_cv_results.csv</code><span>cross-validation table</span></div>
+              <div class="out"><code>*.png</code><span>7 figures: distributions, correlations, ROC, calibration, confusion, importance, SHAP</span></div>
+            </div>
+            <p style="margin:12px 0 0;color:var(--ink-soft);font-size:14px">In the Files panel, hover a file → <kbd>⋮</kbd> → <kbd>Download</kbd>.</p>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step__head">
+            <div class="step__num">6</div>
+            <div class="step__titles">
+              <h3>Deploy it to the chatbot <span style="color:var(--faint);font-weight:400">(optional)</span></h3>
+              <p>The notebook's <code>dr_model.pkl</code> is a drop-in for the backend.</p>
+            </div>
+            <div class="step__where">backend</div>
+          </div>
+          <div class="step__body">
+            <p style="margin:0 0 4px;color:var(--ink-soft);font-size:14.5px">Two equivalent paths — both produce the same artifact:</p>
+            <div class="term">
+              <div class="term__bar"><i></i><i></i><i></i><span class="term__tag">option A · use the Colab file</span></div>
+              <div class="term__body">
+                <pre><span class="cmt"># drop the downloaded file into the model directory, then restart the API</span>
+cp ~/Downloads/dr_model.pkl backend/ml/model_artifact/dr_model.pkl</pre>
+                <button class="copy" type="button">Copy</button>
+              </div>
+            </div>
+            <div class="term">
+              <div class="term__bar"><i></i><i></i><i></i><span class="term__tag">option B · reproduce locally</span></div>
+              <div class="term__body">
+                <pre><span class="pr">$</span> cd backend
+<span class="pr">$</span> python -m ml.train   <span class="cmt"># same pipeline, writes model_artifact/dr_model.pkl</span></pre>
+                <button class="copy" type="button">Copy</button>
+              </div>
+            </div>
+            <div class="callout callout--warn">
+              <span class="callout__ic">↻</span>
+              <div><b>Restart the API after swapping the model.</b> The backend caches the artifact in memory (<code>lru_cache</code>), so a running server keeps serving the old model until you restart <code>uvicorn</code>.</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <p class="eyebrow">If something goes wrong</p>
+      <h2 class="sec">Troubleshooting</h2>
+      <details class="faq">
+        <summary>FileNotFoundError: Could not find nhanes_pooled_dataset.csv</summary>
+        <div class="a">The dataset isn't uploaded to this session. Open the <b>Files</b> panel (folder icon, left sidebar) and upload <code>nhanes_pooled_dataset.csv</code>, then re-run the load cell. Re-uploading is needed each new runtime.</div>
+      </details>
+      <details class="faq">
+        <summary>ModuleNotFoundError: No module named 'xgboost' (or 'shap')</summary>
+        <div class="a">Run the very first setup cell — <code>!pip install -q xgboost shap</code> — before the rest. Using <kbd>Runtime → Run all</kbd> handles this automatically.</div>
+      </details>
+      <details class="faq">
+        <summary>"Warning: This notebook was not authored by Google"</summary>
+        <div class="a">Expected for any uploaded notebook. Click <b>Run anyway</b>. The notebook only reads the CSV you upload and writes output files into the session — nothing else.</div>
+      </details>
+      <details class="faq">
+        <summary>My numbers differ slightly from the table above</summary>
+        <div class="a">Small differences are fine — library versions in Colab drift over time. What must hold: LR wins (or ties) on AUC, and the three reference patients rank <b>low &lt; moderate &lt; high</b> with the last one in the High tier. If that ordering breaks, the dataset or feature list is wrong.</div>
+      </details>
+
+      <footer>
+        Part of the Diabetic Retinopathy Risk Prediction project · research prototype, not a medical
+        device. The notebook trains the prediction model only; it does not diagnose. See
+        <code>CLAUDE.md</code> and <code>docs/</code> for the full pipeline and the app-running guide
+        (<code>how-to-run.html</code>).
+      </footer>
+    </div>
+
+    <script>
+      // Theme toggle — respects OS default, remembers an explicit choice for this page.
+      (function () {
+        var root = document.documentElement;
+        var saved = null;
+        try { saved = localStorage.getItem('colab-guide-theme'); } catch (e) {}
+        if (saved) root.setAttribute('data-theme', saved);
+        document.getElementById('themeBtn').addEventListener('click', function () {
+          var isDark = getComputedStyle(root).getPropertyValue('--paper').trim().startsWith('#12') ||
+                       root.getAttribute('data-theme') === 'dark';
+          var next = isDark ? 'light' : 'dark';
+          root.setAttribute('data-theme', next);
+          try { localStorage.setItem('colab-guide-theme', next); } catch (e) {}
+        });
+      })();
+
+      // Copy buttons — copy the <pre> text, stripping the leading shell/notebook prompt.
+      document.querySelectorAll('.copy').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var pre = btn.parentElement.querySelector('pre');
+          var text = pre.innerText.replace(/^[$!]\s?/gm, '');
+          navigator.clipboard.writeText(text).then(function () {
+            btn.setAttribute('data-copied', 'true');
+            var old = btn.textContent; btn.textContent = 'Copied';
+            setTimeout(function () { btn.removeAttribute('data-copied'); btn.textContent = old; }, 1400);
+          });
+        });
+      });
+    </script>
+  </body>
+</html>

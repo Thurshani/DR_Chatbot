@@ -1,0 +1,35 @@
+# ---- Python / backend ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Trained model artifacts (regenerated via `python -m ml.train`)
+backend/ml/model_artifact/
+*.pkl
+
+# Raw NHANES source files (re-downloaded by `python -m ml.nhanes_viq_merge`)
+backend/ml/.nhanes_cache/
+*.xpt
+
+# ---- Node / frontend ----
+node_modules/
+frontend/dist/
+frontend/.vite/
+*.local
+
+# ---- OS / editor ----
+.DS_Store
+.idea/
+.vscode/
+*.log

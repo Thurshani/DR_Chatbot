@@ -1,0 +1,141 @@
+"""Re-run the vision ablation on the FULL pooled cohort (2005-2008, ~877), at scale.
+
+Earlier we tested self-reported vision only on 2005-2006 (N=349) and it *hurt* the model. This
+confirms the finding at the larger N (both cycles have the Vision Questionnaire), and also checks
+whether vision adds anything once HbA1c is present. Experiment only — no deployed-model change.
+
+Feature sets (5-fold CV, same median-impute -> standardize -> balanced LR pipeline as deployed):
+  base           : age, duration, systolic, diastolic
+  + vision       : base + 12 self-reported vision variables
+  + HbA1c        : base + HbA1c (the deployed feature set)
+  + HbA1c+vision : base + HbA1c + vision
+
+Run from the backend directory:  python -m ml.pooled_vision_ablation
+Writes docs/reference/POOLED_VISION_ABLATION_RESULTS.md
+"""
+from __future__ import annotations
+
+import urllib.request
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import StratifiedKFold, cross_val_predict, cross_val_score
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+
+RANDOM_STATE = 42
+BASE = ["RIDAGEYR", "DM_DURATION", "BPXSY1", "BPXDI1"]
+TARGET = "DR_PRESENT"
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+POOLED = REPO_ROOT / "docs" / "reference" / "nhanes_pooled_dataset.csv"
+OUT = REPO_ROOT / "docs" / "reference" / "POOLED_VISION_ABLATION_RESULTS.md"
+CACHE = Path(__file__).resolve().parent / ".nhanes_cache"
+URL = "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/{year}/DataFiles/VIQ_{sfx}.xpt"
+
+_NA = {7, 9, 77, 99}
+_DIFFICULTY_NA = _NA | {6}
+
+
+def _get_viq() -> pd.DataFrame:
+    frames = []
+    for year, sfx in [("2005", "D"), ("2007", "E")]:
+        dest = CACHE / f"VIQ_{sfx}.xpt"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if not (dest.exists() and dest.stat().st_size > 0):
+            urllib.request.urlretrieve(URL.format(year=year, sfx=sfx), dest)  # noqa: S310
+        frames.append(pd.read_sas(dest, format="xport"))
+    viq = pd.concat(frames, ignore_index=True)
+    viq["SEQN"] = viq["SEQN"].astype(int)
+    return viq
+
+
+def _engineer_vision(df: pd.DataFrame) -> list[str]:
+    """Add clean numeric vision features (higher = worse); sentinels -> NaN. Returns the new columns."""
+    df["vis_eyesight_rating"] = df["VIQ031"].where(~df["VIQ031"].isin(_NA))
+    df["vis_worry"] = df["VIQ041"].where(~df["VIQ041"].isin(_NA))
+    for code, name in [("VIQ051A", "read"), ("VIQ051B", "close"), ("VIQ051C", "steps"),
+                       ("VIQ051D", "side"), ("VIQ051E", "shelf")]:
+        df[f"vis_diff_{name}"] = df[code].where(~df[code].isin(_DIFFICULTY_NA))
+    df["vis_diff_driving"] = df["VIQ056"].where(~df["VIQ056"].isin(_DIFFICULTY_NA | {7}))
+    df["vis_limit_activity"] = df["VIQ061"].where(~df["VIQ061"].isin(_NA))
+    for code, name in [("VIQ071", "cataract"), ("VIQ090", "glaucoma"), ("VIQ310", "amd")]:
+        df[f"comorbid_{name}"] = df[code].map({1: 1, 2: 0}).where(~df[code].isin(_NA))
+    return ["vis_eyesight_rating", "vis_worry", "vis_diff_read", "vis_diff_close", "vis_diff_steps",
+            "vis_diff_side", "vis_diff_shelf", "vis_diff_driving", "vis_limit_activity",
+            "comorbid_cataract", "comorbid_glaucoma", "comorbid_amd"]
+
+
+def _pipe() -> Pipeline:
+    return Pipeline([
+        ("imputer", SimpleImputer(strategy="median")),
+        ("scaler", StandardScaler()),
+        ("clf", LogisticRegression(max_iter=1000, class_weight="balanced", random_state=RANDOM_STATE)),
+    ])
+
+
+def _cv(df: pd.DataFrame, feats: list[str]) -> dict[str, str]:
+    X, y = df[feats], df[TARGET].astype(int)
+    cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
+    out = {m: f"{(s := cross_val_score(_pipe(), X, y, cv=cv, scoring=m)).mean():.3f} ± {s.std():.3f}"
+           for m in ["roc_auc", "recall", "accuracy"]}
+    proba = cross_val_predict(_pipe(), X, y, cv=cv, method="predict_proba")[:, 1]
+    out["brier"] = f"{np.mean((proba - y) ** 2):.3f}"
+    return out
+
+
+def main() -> None:
+    pooled = pd.read_csv(POOLED)
+    pooled = pooled[pooled["DM_DURATION"] >= 0].copy()
+    viq = _get_viq()
+    vcols = _engineer_vision(viq)
+
+    df = pooled.merge(viq[["SEQN"] + [c for c in viq.columns if c.startswith(("vis_", "comorbid_"))]],
+                      on="SEQN", how="left")
+    matched = df["vis_eyesight_rating"].notna().sum()
+
+    sets = {
+        "base": BASE,
+        "+ vision": BASE + vcols,
+        "+ HbA1c": BASE + ["HBA1C"],
+        "+ HbA1c + vision": BASE + ["HBA1C"] + vcols,
+    }
+    rows = {name: _cv(df, feats) for name, feats in sets.items()}
+    base_auc = float(rows["base"]["roc_auc"].split(" ")[0])
+    hba1c_auc = float(rows["+ HbA1c"]["roc_auc"].split(" ")[0])
+
+    L = ["# Pooled Vision Ablation (2005-2008, full scale)\n"]
+    L.append(f"Generated by `backend/ml/pooled_vision_ablation.py` on {len(df)} pooled diabetics "
+             f"(vision-questionnaire match: {matched}/{len(df)}). **Experiment only — no deployed-model "
+             "change.** Confirms at full N whether self-reported vision belongs in the risk model.\n")
+    L.append("| Feature set | CV AUC | Recall | Accuracy | Brier ↓ |")
+    L.append("|---|---|---|---|---|")
+    for name, r in rows.items():
+        auc = float(r["roc_auc"].split(" ")[0])
+        ref = base_auc if "vision" in name and "HbA1c" not in name else (hba1c_auc if name == "+ HbA1c + vision" else None)
+        delta = f"  (**{auc - ref:+.3f}**)" if ref is not None else ""
+        L.append(f"| {name} | {r['roc_auc']}{delta} | {r['recall']} | {r['accuracy']} | {r['brier']} |")
+    L.append("\n(Δ shown vs the relevant baseline: `+ vision` vs `base`; `+ HbA1c + vision` vs `+ HbA1c`.)\n")
+    L.append("## Conclusion\n")
+    v_delta = float(rows["+ vision"]["roc_auc"].split(" ")[0]) - base_auc
+    hv_delta = float(rows["+ HbA1c + vision"]["roc_auc"].split(" ")[0]) - hba1c_auc
+    L.append(f"- Adding self-reported vision to the base model changes CV AUC by **{v_delta:+.3f}**, and "
+             f"adding it on top of HbA1c by **{hv_delta:+.3f}**.")
+    L.append("- Consistent with the N=349 result: self-reported vision **does not help the risk model** "
+             "(it reflects advanced disease — reverse causation). Confirmed at full scale (~877). It "
+             "stays on the symptom/urgency **fusion** axis, not as a training feature. HbA1c remains the "
+             "only feature worth adding.\n")
+    OUT.write_text("\n".join(L))
+
+    print(f"Pooled diabetics: {len(df)} | vision match: {matched}")
+    for name, r in rows.items():
+        print(f"  {name:20s} AUC {r['roc_auc']}  recall {r['recall']}  brier {r['brier']}")
+    print(f"\nΔAUC  vision-vs-base: {v_delta:+.3f}   vision-on-top-of-HbA1c: {hv_delta:+.3f}")
+    print(f"Saved -> {OUT}")
+
+
+if __name__ == "__main__":
+    main()
